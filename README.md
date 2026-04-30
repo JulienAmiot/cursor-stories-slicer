@@ -15,7 +15,7 @@ In any Cursor session in this repo, just say:
 | File | Purpose |
 |---|---|
 | `SKILL.md` | The 9-phase workflow followed by the agent. The entry point. |
-| `DIMENSIONS.md` | The 12 Split Poker cards (vote face + slicing question). |
+| `DIMENSIONS.md` | 16 dimension cards (vote face + slicing question) — 12 from Olivier Le Lan's Split Poker deck plus four local extensions: #13 Region/Country, #14 Language, #15 Data Source (data-platform ingest), #16 Activation Target (data-platform publish). |
 | `HW_FLOWCHART.md` | Richard Lawrence's *Humanizing Work* flowchart — used as the "is it small enough?" gate and as a fallback dimension catalogue. |
 | `BDD_TEMPLATES.md` | Gherkin format, XRay Test-issue creation template, and AC-Gherkin payload examples. |
 | `DRAFT_TEMPLATE.md` | Markdown template the agent fills in `slicing-sessions/<DATE>-<KEY>/tree.md` — flat leaves table + per-round value sets. |
@@ -37,14 +37,14 @@ In any Cursor session in this repo, just say:
 
 Nothing is written to Jira before phase 9 and an explicit "yes, create" from you.
 
-## Reference assets
+## Reference sources
 
-The skill is designed to live next to its source material in this repo:
+The original cards and flowchart are **not** redistributed in this repo (copyright belongs to the original authors). When you want the visuals during a session, open the upstream pages directly:
 
-- `../../../split-poker-olivier-le-lan/examples/` — original Split Poker card images (Olivier Le Lan).
-- `../../../humanizing-work-richard-lawrence/HW-Story-Splitting-Flowchart.pdf` — original flowchart (Richard Lawrence / Humanizing Work).
+- **Split Poker** — Olivier Le Lan: <https://www.neosoft.fr/nos-publications/blog-tech/split-poker/>
+- **Humanizing Work — Story Splitting Flowchart** — Richard Lawrence: <https://www.humanizingwork.com/the-humanizing-work-guide-to-splitting-user-stories/>
 
-You can open these alongside the chat during a session to share visuals with the team.
+The textual content the skill actually uses lives in `DIMENSIONS.md` (vote face + slicing question per card) and `HW_FLOWCHART.md` (flowchart-as-text + INVEST recap). The agent quotes the URLs above at session start (see *Credits* in `SKILL.md`).
 
 ## Tweaking the skill
 
@@ -56,6 +56,9 @@ You can open these alongside the chat during a session to share visuals with the
 
 ## Credits
 
-- *Split Poker* — Olivier Le Lan.
-- *How To Split A User Story* flowchart — Richard Lawrence, Humanizing Work (© 2011-2020). See <http://www.richardlawrence.info/splitting-user-stories/>.
-- The skill itself — facilitator workflow + XRay automation: this repo.
+- **Split Poker** — Olivier Le Lan: <https://www.neosoft.fr/nos-publications/blog-tech/split-poker/>. Cards #1–#12 of the dimension deck come from this work.
+- **How To Split A User Story** flowchart and *Humanizing Work Guide* — Richard Lawrence, *Humanizing Work* (© 2011–2020): <https://www.humanizingwork.com/the-humanizing-work-guide-to-splitting-user-stories/>.
+- **Local extensions** — #13 Region/Country, #14 Language, #15 Data Source, #16 Activation Target. Authored in this repo to cover global / multi-locale and data-platform contexts the original Le Lan deck doesn't address head-on.
+- The skill itself — facilitator workflow, Jira persistence, Cartesian-product slicing, BDD modes — lives in this repo.
+
+All credit for the underlying methods goes to the original authors. The agent quotes them verbatim at the start of every session (see the *Credits* section in `SKILL.md`).

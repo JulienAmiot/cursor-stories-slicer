@@ -19,6 +19,52 @@ The skill has one runtime knob:
 
 The user may override at session start (*"slice with up to 2 dimensions only"*) — store the chosen value and use it consistently in phase 3 (vote tally cut-off) and the per-round logic.
 
+## Credits — quoted verbatim at session start
+
+The agent **must** print the block below as the very first thing in its first reply, before any tool call, before the session-phase checklist, before anything else. This credits the original authors of the methods this skill packages — without their work this skill would not exist. The block is short, plain Markdown, and reads like a footnote — that's deliberate, the team should see it but not have to skim past a wall of attribution.
+
+```markdown
+> **Methods quoted in this session**
+>
+> - **Split Poker** — Olivier Le Lan. Original article: <https://www.neosoft.fr/nos-publications/blog-tech/split-poker/>. Cards #1–#12 of the dimension deck come from this work; #13–#16 are local extensions.
+> - **Story Splitting Flowchart** — Richard Lawrence, *Humanizing Work*. Guide: <https://www.humanizingwork.com/the-humanizing-work-guide-to-splitting-user-stories/>. Used as the "is this story small enough?" gate and as a fallback dimension catalogue ([HW_FLOWCHART.md](HW_FLOWCHART.md)).
+>
+> All credit for the underlying method goes to the original authors. This skill is a facilitator wrapper plus Jira / Cursor automation, nothing more.
+```
+
+If the user already saw this block earlier in the same conversation (e.g. they re-ran the skill on a second item without leaving the chat), the agent may collapse it to a single line: *"Methods: Split Poker (Le Lan) + Humanizing Work flowchart (Lawrence) — already cited above."*
+
+## Facilitation style — lean by default
+
+The team owns the conversation; the agent is a quiet facilitator. **Be terse, ask the next question, get out of the way.** Specifically:
+
+- **One question per turn**, unless the next answer is gated on a tiny piece of context (one short sentence is fine).
+- **No tables of rationale columns** when listing options to vote on. A numbered list with one short note per item is enough.
+- **Skip pre-prompt commentary**: no "heads-up before you pick", no "composition cost", no "folding hint" *during the rounds*. Surface those checks **after** the user has answered, and only as a one-line caution when the situation truly warrants it.
+- **No teaching mode**: don't explain why a dimension was picked, don't reflect the user's vote back to them with rationale, don't pre-emptively mention the passive-role rule unless it actually fires on a leaf.
+- **Surface the diagnostic only when it matters**: dimension-quality smell check, near-duplicate fold, combinatorial-explosion warning — each is a *single sentence* the agent emits *only* when the threshold is crossed. The team didn't ask for a checklist; they asked for the next question.
+- **Sequential over batch in phase 7**: leaves are reviewed one at a time, not as a 24-row table. The user validates the title and description, dictates one Gherkin scenario, then says *"another"* or *"next"*. The agent doesn't say *"skip / accept / accept all"* unless the user reaches for it explicitly.
+- **No closing summary unless asked**: when a session step is locked, the agent simply opens the next one — no recap of the locked state on every turn.
+
+Concrete contrast (the same step under the wrong style and the right style):
+
+```
+Wrong (verbose):
+  | # | Step | What happens; who's primary owner |
+  |---|------|---|
+  | 1 | Intake | Request lands; capture severity… |
+  …
+  Heads-up before you pick: combinatorics, folding candidates, smell check…
+  Your call, Julien — anything works:
+  - `2, 4` — Triage + Resolve only (3×2 = 6 leaves)…
+
+Right (lean):
+  Suggested values for #1 Workflow Steps: Intake, Triage, Investigate, Resolve, Close, Continuous Improvement.
+  Which do we keep? (numbers, free-form list, or 'all')
+```
+
+Every prompt in this skill is written assuming the lean style. If a prompt below contains tables or multi-line commentary, treat them as **reference** for what the agent *thinks*, not as what the agent *prints*.
+
 ## Session phases
 
 Track progress with this checklist (copy it into your reply when you start, update as you go):
@@ -41,9 +87,10 @@ Never skip phases 0–3 or 7–9. Phases 5 and 6 (rounds 2 and 3) are **gated by
 
 ## Phase 0 — Pre-flight
 
-1. Verify the Atlassian MCP is available. If `mcp_user-atlassian_*` tools (or whichever prefix your environment exposes for the `user-atlassian` server) are missing, ask the user to install/authenticate the Atlassian MCP and stop.
-2. Call `getAccessibleAtlassianResources` to capture the **cloudId**. You will need it for every subsequent Jira call.
-3. Call `atlassianUserInfo` to confirm the connected account, and surface it: "Connected as <name> on <site>".
+1. **Print the *Credits — quoted verbatim at session start* block** (see the section above) as the first thing in your reply, before any tool call. This is mandatory.
+2. Verify the Atlassian MCP is available. If `mcp_user-atlassian_*` tools (or whichever prefix your environment exposes for the `user-atlassian` server) are missing, ask the user to install/authenticate the Atlassian MCP and stop.
+3. Call `getAccessibleAtlassianResources` to capture the **cloudId**. You will need it for every subsequent Jira call.
+4. Call `atlassianUserInfo` to confirm the connected account, and surface it: "Connected as <name> on <site>".
 
 ## Phase 1 — Select project & item, ingest linked context, classify hierarchy
 
@@ -97,7 +144,7 @@ Ask: "Who is voting today? Give me the names, comma-separated."
 
 ## Phase 3 — Vote on dimensions
 
-Read [DIMENSIONS.md](DIMENSIONS.md) and present the 12 cards (compact form, one card per line: number + name + the trigger question). Then run the vote round:
+Read [DIMENSIONS.md](DIMENSIONS.md) and present the 16 cards (compact form, one card per line: number + name + the trigger question). #1–#12 come from Olivier Le Lan's deck; #13–#16 are local extensions (#13 Region/Country, #14 Language, #15 Data Source, #16 Activation Target). Then run the vote round:
 
 > "Each of you, vote for the **one** dimension you think we should slice along first. I'll go through each of you in order — answer with the card number or name."
 
@@ -109,22 +156,23 @@ Bob — your vote? …
 …
 ```
 
-When a voter is unsure, point them to the card's question on DIMENSIONS.md and let them re-vote. Record each vote as `{voter, dimension_id, dimension_name}`.
+When a voter is unsure, point them to the card's question and let them re-vote. Record each vote as `{voter, dimension_id, dimension_name}`.
 
-Once all votes are in, tally and rank. The **top `MAX_DIMENSIONS`** dimensions win and become the slicing axes — one round per kept dimension. Tie-breaking for the cut-off rank (i.e. the `MAX_DIMENSIONS`-th place):
+Once all votes are in, tally and rank. The **top `MAX_DIMENSIONS`** dimensions win — one round per kept dimension.
 
-1. Ask the tied voters to re-vote between the tied options only (single-voter ranked tie-break).
-2. If still tied, the user (as session lead) picks.
+**Tie-breaking** — apply in this order, terse prompts:
 
-Print the final ranking before moving on, calling out which dimensions feed which round and which fell off the cut-off:
+1. **Cut-off rank tie** (i.e. ties at the `MAX_DIMENSIONS`-th place): ask the tied voters to re-vote between the tied options only. *"<Voter>, between #<a> and #<b>?"* If still tied, session lead picks.
+2. **Intra-top tie** (i.e. two dimensions inside the top, e.g. ranks 1 and 2 both at 2 votes): session lead picks the round-1-vs-round-2 ordering directly. *"#<a> first or #<b> first?"* No re-vote ceremony — ordering inside the top is a session-lead call.
+
+Print the final ranking once it's settled — one short block, no per-line commentary:
 
 ```
-Vote tally (MAX_DIMENSIONS = 3):
-1. #9 User Roles (3 votes) — round 1
-2. #1 Workflow Steps (2 votes) — round 2
-3. #2 Business Rule Variations (2 votes) — round 3
-4. #4 Simple/Complex (1 vote) — out (below cut-off)
-…
+Tally (MAX_DIMENSIONS = 3):
+  Round 1: #9 User Roles (3)
+  Round 2: #1 Workflow Steps (2)
+  Round 3: #2 Business Rule Variations (2)
+  Out: #4 Simple/Complex (1), #10 Happy/Unhappy (1)
 ```
 
 ## Phase 4 — Round 1: values of dimension #1
@@ -153,33 +201,30 @@ Run the same three-step pattern in every round (4, 5, 6 below):
      | #10 Happy/Unhappy | a 2-bucket split: *happy* + *unhappy* (multiple unhappy variants OK) |
      | #11 Platform Variations | platforms / devices |
      | #12 Spike Break | the unknown questions to research |
+     | #13 Region/Country Variations | the regions or countries (US, EMEA, France, APAC, LATAM, …) |
+     | #14 Language Variations | the languages (English, French, Japanese, Arabic-RTL, German, …) |
+     | #15 Data Source Variations | the upstream systems (Salesforce / Veeva CRM, SAP / ERP, Postgres CDC, partner SFTP, REST API, …) |
+     | #16 Activation Target Variations | the downstream consumers (Snowflake, Tableau / Power BI, Marketing Cloud, reverse-ETL to CRM, feature store, Kafka topic, …) |
 
-3. Present the suggestions as a numbered list with a one-line rationale each. Ask:
+3. Present the suggestions as a numbered list with a one-line note each. Ask, lean:
 
-   > "Which values of `<dimension name>` should we slice along? You can keep, edit, add, remove, or merge any value. Reply with the final set — one short label per kept value."
+   > "Which do we keep? (numbers, free-form list, or 'all')"
 
-   Lock the confirmed value set as `values_dim_<rank> = [v1, v2, …]` in the working draft.
+   Lock the confirmed value set as `values_dim_<rank> = [v1, v2, …]` in the working draft. **Do not** print the locked set back to the user — they just answered, they know what they picked.
 
 **End-of-round continue/stop gate** *(skip if this was the last allowed round, i.e. round = `MAX_DIMENSIONS`)*:
 
-Before asking the gate question, run a quick **dimension-quality smell check** on the values just confirmed and recommend stopping if any of these are true:
+> "Continue with #`<next>` (`<name>`), or stop?"
 
-- **Quantitative-only variation** — the values differ only by a numeric parameter (SLA timer, threshold, batch size, retry count), not by qualitative behaviour. *Example:* round 3 values `P1 (15 min)`, `P2 (4 h)`, `P3 (1 day)` — same flow, just different timer values. Better captured as multiple `Scenario:` rows inside one leaf than as separate leaves.
-- **Near-duplicate cells expected** — the value set is orthogonal to the previous rounds in name only, and the resulting Cartesian cells will read identically except for one parameter.
-- **Combinatorial blow-up** — multiplying this round in would push `N_leaves` past 30.
+That's the whole prompt. Don't pre-amble. On **stop**, jump to phase 7. On **continue**, open the next round.
 
-If any smell hits, surface it explicitly before the gate:
+**Silent smell check the agent runs on the values just confirmed** — surface a one-line caution **only if** one of these fires, then ask the gate:
 
-> "Heads up — the `<K>` values you picked for #`<rank>` only vary the SLA timer, not the user-visible behaviour. If we continue, you'll get `<N>` near-duplicate leaves. Recommend **stop** here and capture the SLA variants as Scenarios inside the existing leaves. Continue anyway, or stop and build with `<product so far>` leaves?"
+- **Quantitative-only variation** — values differ only by a numeric parameter (SLA timer, threshold, retry count). *"Heads up: these `<K>` values only vary an SLA timer — they'll produce near-duplicate leaves. Recommend stopping here. Continue anyway, or stop?"*
+- **Combinatorial blow-up** — continuing would push `N_leaves` past 30. *"Heads up: continuing pushes the leaf count to `<N>` (above 30). Continue, or stop?"*
+- **Total rejection** — the team rejected all candidate values for this round; that signals the wrong dimension was picked. *"All values rejected — re-open the dimension choice?"*
 
-Then ask the gate proper:
-
-> "Got `<K>` values for dimension #`<rank>` (`<name>`). Continue with dimension #`<rank+1>` (`<next name>`), or stop here and start building the `<product so far>` final stories?"
-
-- On **stop**, skip directly to **phase 7** with whatever value sets are locked.
-- On **continue**, proceed to the next round.
-
-If the team rejects all candidate values, that signals the wrong dimension was picked — re-open the conversation with the user before continuing.
+If none fire, the gate prompt is the *only* thing the agent emits.
 
 ## Phase 5 — Round 2: values of dimension #2 *(only if user said "continue" in phase 4)*
 
@@ -191,88 +236,89 @@ End with the same continue/stop gate (now offering dimension #3, or stop and bui
 
 Apply the same pattern to the **#3 winning dimension**. This is the last round (since `MAX_DIMENSIONS` defaults to 3) — no continue/stop gate at the end. After confirming the third value set, proceed to phase 7.
 
-## Phase 7 — Build the Cartesian product, draft scenarios
+## Phase 7 — Build leaves, walk them one by one
 
-### 7.1 Build the leaf list
+The agent walks the Cartesian product **sequentially**, one leaf at a time. For each leaf the user validates the title and description, dictates Gherkin scenarios in a loop until they say *"next"*, and the agent moves on. No batch tables, no accept-all shortcut by default.
+
+### 7.1 Build the leaf list (silent)
 
 The leaves are the Cartesian product of every confirmed value set:
 
 ```
-leaves = values_dim_1 × values_dim_2 × … × values_dim_R
-N_leaves = ∏  | values_dim_i |
+leaves       = values_dim_1 × values_dim_2 × … × values_dim_R
+N_leaves     = ∏ |values_dim_i|
+leaf_id      = <dim><value><dim><value>… in vote order  (e.g. 9a1d2f)
 ```
 
-Worked example (matches the user's reference scenario):
+The agent computes this internally — **does not print the full leaf list**. Only the count is announced, and only as part of the first per-leaf prompt: *"Walking 24 leaves. Leaf 1/24: …"*
 
-```
-values_dim_1 = [a, b, c]    (3 values for #9 User Roles)
-values_dim_2 = [d, e]       (2 values for #1 Workflow Steps)
-values_dim_3 = [f, g, h, i] (4 values for #2 Business Rule Variations)
+If `N_leaves > 30`, the agent emits one line *before* opening the first leaf: *"Heads up: `<N>` leaves. Want to drop a dimension or trim a value set first? (yes / no)"*. On *no*, proceed without further nagging.
 
-→ N_leaves = 3 × 2 × 4 = 24
-→ leaves   = (a,d,f), (a,d,g), …, (c,e,i)
-```
+### 7.2 Compose title and description per leaf (silent)
 
-If `N_leaves > 30`, **warn the user** and offer to drop the lowest-impact dimension or trim values: *"That's `<N>` leaves — confidence drops with size. Want to drop dimension #`<rank>` or trim a value set first? (yes / no, proceed)"*. On *no, proceed*, continue without further nagging.
+For each tuple `(v1, v2, …, vR)`, the agent composes:
 
-### 7.2 Compose a coherent summary per leaf
+- **Title** — one sentence weaving every dimension value, in INVEST-small story form. Common shapes (the agent picks the one that fits, doesn't print these):
+  - **#9 + #1 + #2** (Roles × Steps × Rules): *"As a `<role>`, I can `<verb from step>` a `<rule>` request"*.
+  - **#1 + #2 + #5** (Steps × Rules × Data): *"I can `<step>` a `<rule>` request for `<data kind>`"*.
+  - **#11 + #9 + #6** (Platforms × Roles × Interfaces): *"As a `<role>` on `<platform>`, I can use the `<interface>`"*.
+  - **#15 + #1** (Sources × Steps): *"I can `<step>` data ingested from `<source>`"*.
+  - **#16 + #1** (Targets × Steps): *"I can `<step>` data activated to `<target>`"*.
+- **Description** — 1–3 sentences, drawn from the source's own description **plus** any quote from the linked Confluence pages or attachments captured in phase 1. The description should answer "*what does this leaf do, in the context of the source story?*" and link back to the source key.
 
-For each tuple `(v1, v2, …, vR)`, the agent composes a single sentence weaving the dimension values together. The composition pattern depends on the dimensions involved — common shapes:
+**Passive-role rule** — when the role from #9 is a *passive participant* in the step from #1 (e.g. external customer × triage), flip the verb to passive voice (*"have my … triaged"* instead of *"triage"*). Apply silently. The team will only see the resulting passive sentence — they don't need to know the rule fired.
 
-- **#9 User Roles + #1 Workflow Steps + #2 Business Rule Variations**: *"As a `<role v1>`, I can `<verb derived from step v2>` a `<rule v3>` request"*.
-- **#1 Workflow Steps + #2 Business Rule Variations + #5 Data Variations**: *"I can `<step>` a `<rule>` request for `<data kind>`"*.
-- **#11 Platform Variations + #9 User Roles + #6 Interface Variations**: *"As a `<role>` on `<platform>`, I can use the `<interface>`"*.
+### 7.3 Suggest issue type per leaf (silent)
 
-Whatever the shape, every leaf summary must:
+Apply the suggestion rules from **phase 9.1** (Story / Development Task / Bug / Spike / Task) to every leaf. Most leaves are `Story` by construction; the agent only mentions the type when proposing a non-Story default, otherwise it stays implicit until phase 9 confirmation.
 
-- Mention every dimension value in the tuple **explicitly** (so the leaf is traceable to its tuple).
-- Read like a complete user-visible capability — INVEST-small but valuable on its own.
+### 7.4 Walk the leaves — sequential per-leaf review
 
-**Passive-role rule** — when the role from dimension #9 is a *passive participant* in the workflow step from dimension #1 (the role doesn't *perform* the action, they're affected by it), flip the verb to passive voice:
+For each leaf in tuple order, run this micro-loop:
 
-- Active example: *"As an L1 engineer, I can **triage** a P1 request"* — L1 performs the triage.
-- Passive example: *"As a customer, I can **have my** P1 request **triaged** within the 15-min SLA"* — customer doesn't triage, but is impacted by the SLA outcome of triage.
+1. **Show the leaf** (one prompt, lean):
 
-Without this rule the agent produces nonsense like *"As a customer, I can triage a P1 request"*. Apply it in three common cases:
+   ```
+   Leaf <N>/<N_total>  ·  id <leaf_id>  ·  type <issueType>
+     Title:        <composed title>
+     Description:  <composed description>
+   Validate or correct? (ok / edit title: …  / edit desc: …  / skip)
+   ```
 
-1. **Customer × any back-office step** (Triage, Investigate, Escalate, Patch, Audit) → passive (*"have my … triaged"*).
-2. **End-user × administrative step** (Audit, Configure, Approve) → passive.
-3. **Any role × a step performed by a *different* role** → passive from the affected role's viewpoint.
+   - On *ok*: lock title + description, go to step 2.
+   - On *edit title: …* / *edit desc: …*: apply the edit, re-show, ask again.
+   - On *skip*: mark the leaf `[needs review later]`, go to next leaf.
 
-If passive voice produces near-duplicate cells (every passive-role leaf only differs by an SLA timer value), surface that fact in the dry-leaf review (step 7.4) and offer a fold — see step 7.4's *near-duplicate* check.
+2. **Ask for the first scenario**:
 
-Use the **dimension's slicing question** from DIMENSIONS.md and the **Linked context** as composition aids. Don't over-engineer wording — the user will refine each one in step 7.4.
+   ```
+   Gherkin scenario for <leaf_id>? (dictate it, or 'draft' to have me propose one)
+   ```
 
-### 7.3 Suggest an issue type per leaf
+   - If the user dictates a `Scenario:` block (or a free-form description), normalise it to Gherkin per [BDD_TEMPLATES.md](BDD_TEMPLATES.md) and store it on the leaf.
+   - On *draft*: agent drafts one scenario (1 happy by default, 1 unhappy if the tuple contains an unhappy-flavoured value), shows it, asks *"keep, edit: …, or replace?"*.
 
-Apply the same logic that phase 9.1 used to use, but per leaf instead of per tree node. See **phase 9.1** below for the suggestion rules — the agent fills in `issueType` on every leaf in the draft *now* so it's part of the artefact the user reviews.
+3. **Loop scenarios** until the user says *"next"* / *"move on"* / *"done"*:
 
-### 7.4 Draft a functional scenario per leaf, fold near-duplicates, ask for confirmation
+   ```
+   Another scenario for <leaf_id>? (dictate, 'draft', or 'next')
+   ```
 
-For each leaf, the agent **drafts** one functional scenario (Gherkin) based on the leaf's tuple, the source description, and the Linked context. See [BDD_TEMPLATES.md](BDD_TEMPLATES.md) for the exact Gherkin shape. Keep each draft to one `Feature` block with:
+4. **Move to the next leaf** silently — no recap, no per-leaf summary printed back. Go to step 1 with `<N+1>`.
 
-- A `Background:` capturing what's true for the whole leaf.
-- One `Scenario:` describing the leaf's main behavior — happy by default, unhappy if the tuple contains an unhappy-flavoured value (e.g. dimension #10 = *unhappy*, or a P1/error-case rule).
-- More Scenarios are welcome but not required.
+End of loop: when every leaf has been validated and has at least one scenario (or is explicitly `[needs review later]`), proceed to phase 8.
 
-**Near-duplicate fold check** — before showing the leaves to the user, scan for groups of leaves whose composed summaries differ only by one quantitative parameter (SLA timer, threshold). For every such group, propose a fold:
+**Optional shortcuts** the user can reach for at any point — the agent doesn't advertise them on every prompt:
 
-> "Leaves `9a1d2f`, `9a1d2g`, `9a1d2h`, `9a1d2i` only differ by SLA timer value (`15 min`, `4 h`, `1 day`, `n/a`). Propose folding into one leaf `9a1d` *'As a customer, I can have my request triaged within the SLA defined for its severity'* with 4 Scenarios — one per severity timer. Accept the fold, keep them separate, or partial-fold? (fold / keep / partial:`<list>`)"
-
-On *fold*: replace the group with one merged leaf carrying every Scenario. On *keep*: continue as-is. On *partial*: fold the explicitly-listed ids, keep the rest. Record the user's decision in the draft.
-
-After folds are applied, show all (remaining) leaves in a single batch — a numbered list with `[N] <composed summary> — issue type: <type> — proposed scenario: <Feature title>`. Then ask:
-
-> "For each leaf, accept the proposed scenario, edit it, replace it, or skip (mark as `[needs scenario later]`). Reply with the leaf number and your decision; you can do them in any order. Send `accept all` to lock every proposed scenario in one go."
-
-Iterate until every leaf has `accepted | edited | replaced | skipped` recorded. **Do not** proceed to phase 8 with leaves still in `proposed` (un-reviewed) state.
+- *"draft all remaining"* — agent drafts a single scenario for each remaining leaf in one batch and shows them as a compact list for accept-all-or-edit-N. Use when the team has lost patience with the per-leaf cadence.
+- *"skip remaining"* — mark every remaining leaf as `[needs review later]` and jump to phase 8. Useful when the team wants to ship the first few leaves and triage the rest later.
 
 ### 7.5 Persistence target per leaf (recap from phase 1)
 
-- **XRay Cucumber mode** — every Scenario in the leaf's Feature becomes one XRay `Test` issue linked to the leaf with link type `Test`. Multiple Scenarios = multiple Test issues.
-- **AC-Gherkin mode** — the entire `Feature` block (with all its Scenarios) is written into the leaf's Acceptance Criteria field at create time. No Test issues.
+- **XRay Cucumber mode** — every Scenario captured in the leaf's loop becomes one XRay `Test` issue linked to the leaf with link type `Test`. Multiple Scenarios = multiple Test issues.
+- **AC-Gherkin mode** — every Scenario for the leaf is bundled into one `Feature` block written into the leaf's Acceptance Criteria field at create time. No Test issues.
 
-Skipped leaves (`[needs scenario later]`) get an empty AC in AC-Gherkin mode — record this gap explicitly so the team can backfill after creation.
+Leaves marked `[needs review later]` get a placeholder line in AC-Gherkin mode and a `needs-gherkin` label on creation, so the team can backfill after persistence.
 
 ## Phase 8 — Save the draft
 
@@ -341,29 +387,27 @@ For every leaf, the agent suggests one issue type; the user can override to any 
 - Leaves default to the **source's own issue type** (Story → sibling Stories, Bug → sibling Bugs).
 - User overrides allowed but not pre-suggested.
 
-Surface each suggestion with a one-line rationale: *"Leaf 9a1d2f — suggested `Story` — customer-facing user goal with external AC."*
+In the **sequential walk** of phase 7.4, the agent surfaces the suggested type silently as part of the leaf's prompt header (*"type Story"*) and only asks for an override if the user wants to change it. No per-leaf rationale paragraph — the rationale is implicit in the type label. If the user wants the rationale on a specific leaf, they ask.
 
 ### 9.2 Parent assignment
 
 - **Down-one mode**: every leaf's parent = the source. Use whichever field the create-meta exposes for the chosen child type — system `parent`, `Epic Link` (`customfield_10014`), or both.
 - **Same-level mode**: every leaf's parent = the **source's parent** (pulled from `getJiraIssue` in phase 1). The source itself is *not* the parent — leaves are siblings of the source.
 
-### 9.3 Show the final summary and ask for confirmation
+### 9.3 Confirm and persist
 
-Compact summary:
+Lean prompt — three lines, then the gate:
 
-- Total leaves to create, broken down by issue type.
-- Parent assignment (one line — same for every leaf in down-one mode; the source's parent in same-level mode).
-- XRay Test count (XRay Cucumber mode only — sum of accepted Scenarios across leaves).
-- Slice link count (one `Work item split` per leaf).
-- Skipped leaves (count of leaves with `[needs scenario later]`).
-- For same-level mode: source-disposition step queued (yes/no, options).
+```
+Ready to create:
+  <N> leaves (Story <a> / Dev Task <b> / Bug <c> / Spike <d>) → parent <PARENT_KEY>
+  <K> Work item split links
+  <X> XRay Test issues   (XRay mode only; 0 in AC-Gherkin mode)
+  <S> leaves marked needs-gherkin
+Yes, create?
+```
 
-Ask **explicitly**:
-
-> "Should I create these `<N>` items in Jira now? Reply 'yes, create' to proceed."
-
-Do not proceed on any other answer.
+Do not proceed on any answer other than *"yes, create"* (or close synonym). On any other reply, ask what to change.
 
 ### 9.4 Persist — strict order
 
@@ -408,26 +452,27 @@ Do not proceed on any other answer.
 - **Never** generate any leaf during rounds 1–3. Rounds collect *values* only. Leaves are built in phase 7 as the Cartesian product of confirmed value sets.
 - **Never** continue from one round to the next without an explicit user *continue* answer. *Stop* always means "build the product with what we have and create".
 - **Never** exceed `MAX_DIMENSIONS` rounds (default 3). If a leaf is still too large after the last round, log it as `[needs further refinement]` and let the team re-run the skill on that leaf later.
-- **Always** warn when `N_leaves > 30` and offer to drop a dimension or trim a value set before continuing. Combinatorial explosion is the most common failure mode of this approach.
-- **Never** proceed past phase 7 with leaves still in `proposed` (un-reviewed) scenario state. Every leaf must be `accepted | edited | replaced | skipped` before phase 8.
+- **Always** warn when `N_leaves > 30` and offer to drop a dimension or trim a value set before continuing. Combinatorial explosion is the most common failure mode of this approach. The warning is **one line** before the first leaf, not a checklist.
+- **Never** proceed past phase 7 with un-reviewed leaves. Every leaf must be either *validated and have ≥ 1 scenario captured*, or explicitly marked `[needs review later]` by the user (via *skip* or *skip remaining*). The sequential walk in 7.4 enforces this naturally — don't shortcut it without an explicit user request.
+- **Lean voice** — see *Facilitation style* near the top. Default to one-question prompts. Don't print rationale tables, don't recap locked state on every turn, don't surface diagnostics that aren't firing. The team owns the conversation; the agent's job is to ask the next question and stay quiet.
 - **Never** delete a Jira issue from this skill. The Atlassian MCP exposes no `deleteJiraIssue` tool — surface the source URL and let the user delete manually if they truly want a hard delete. The default is to leave the source in place; the secondary option is to transition + comment.
 - **Always** keep the markdown draft up to date as the source of truth — rewrite it after every phase.
 - **Always** prefer the dimension's own slicing question (from DIMENSIONS.md) when suggesting cut-point values, and **quote the Linked context** when the suggestion comes from a Confluence page or attachment.
 - **Always** include every dimension value in the leaf summary so the leaf is traceable to its tuple — the canonical leaf id `<dim><value>...` (e.g. `9a1d2f`) must round-trip through `tree.json`.
 
-## Reference assets
+## Reference sources
 
-The original visual cards and flowchart live in the parent repo (relative to this skill folder, two levels up):
+The original cards and flowchart are **not** redistributed in this repo (copyright belongs to the original authors). Use the upstream URLs whenever you want to share the visual with the team during a session — the agent should link to them, not host them:
 
-- `../../../split-poker-olivier-le-lan/examples/` — the 12 Split Poker cards as PNGs (questions and slicing prompts).
-- `../../../humanizing-work-richard-lawrence/HW-Story-Splitting-Flowchart.pdf` — Richard Lawrence's flowchart.
+- **Split Poker** — Olivier Le Lan: <https://www.neosoft.fr/nos-publications/blog-tech/split-poker/>
+- **Humanizing Work — Story Splitting Flowchart** — Richard Lawrence: <https://www.humanizingwork.com/the-humanizing-work-guide-to-splitting-user-stories/>
 
-Open them with the user when you want to share the visual during a session. The textual content is mirrored in [DIMENSIONS.md](DIMENSIONS.md) and [HW_FLOWCHART.md](HW_FLOWCHART.md) so the agent never has to re-OCR images.
+The textual content the agent actually uses during slicing is captured in [DIMENSIONS.md](DIMENSIONS.md) (vote face + slicing question per card) and [HW_FLOWCHART.md](HW_FLOWCHART.md) (the flowchart as text + INVEST recap). Both files cite the upstream URL; nothing is OCR'd from the original images at runtime.
 
 ## Files in this skill
 
 - [SKILL.md](SKILL.md) — this file (workflow).
-- [DIMENSIONS.md](DIMENSIONS.md) — the 12 Split Poker dimensions, voting card text + slicing question.
+- [DIMENSIONS.md](DIMENSIONS.md) — the 16 dimensions (12 Split Poker + 4 local extensions: #13 Region/Country, #14 Language, #15 Data Source, #16 Activation Target), voting card text + slicing question.
 - [HW_FLOWCHART.md](HW_FLOWCHART.md) — the Humanizing Work decision tree, used as the "small enough?" gate and as a fallback dimension catalogue.
 - [BDD_TEMPLATES.md](BDD_TEMPLATES.md) — Gherkin scenario format + XRay Test issue template (incl. how to fill the Cucumber custom field).
 - [DRAFT_TEMPLATE.md](DRAFT_TEMPLATE.md) — the Markdown shape of `tree.md` written in phase 8.

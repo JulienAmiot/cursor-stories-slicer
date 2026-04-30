@@ -1,6 +1,11 @@
 # Split Poker Dimensions
 
-The 12 slicing dimensions used during the vote. Source: Olivier Le Lan's *Split Poker* deck (cards reproduced in `../../../split-poker-olivier-le-lan/examples/`).
+The 16 slicing dimensions used during the vote. **#1–#12** come from Olivier Le Lan's *Split Poker* deck — original article: <https://www.neosoft.fr/nos-publications/blog-tech/split-poker/>. **#13–#16** are local extensions — specialised cousins of generic Le Lan cards that score their own slot because they're the dominant axes for specific kinds of product:
+
+- **#13 Region/Country Variations** and **#14 Language Variations** are sharper cuts of #5 *Data Variations* for global / multi-locale products.
+- **#15 Data Source Variations** and **#16 Activation Target Variations** are sharper cuts of #5 / #6 / #11 for **data platform** products — where ingesting from upstream systems and publishing to downstream consumers are usually the loudest slicing axes. Pick these whenever the story is about moving data across system boundaries.
+
+In practice, asking the team about these directly as separate cards produces sharper answers than folding them into the generic Le Lan cards.
 
 Each card has two faces:
 
@@ -25,6 +30,10 @@ Use the compact summary below when presenting the deck during the vote. Use the 
 | 10 | Happy / Unhappy | …has rich error / unhappy paths |
 | 11 | Platform Variations | …does the same thing on multiple platforms / devices |
 | 12 | Spike Break | …has too many unknowns to slice yet |
+| 13 | Region / Country Variations | …rolls out across multiple regions or countries with regulatory, tax, payment, or operational differences |
+| 14 | Language Variations | …needs to ship in multiple languages where translation, RTL, or plural rules dominate the cost |
+| 15 | Data Source Variations | …ingests data from multiple upstream systems with different connection / schema / cadence models |
+| 16 | Activation Target Variations | …publishes data to multiple downstream consumers with different delivery / SLA / governance models |
 
 ---
 
@@ -221,6 +230,119 @@ Use the compact summary below when presenting the deck during the vote. Use the 
 - "Implement credit card processing (as one or more stories) — created after the spike."
 
 When #12 wins, slicing pauses: schedule the spike, then re-run this skill on the original item once the unknowns are answered.
+
+---
+
+## #13 — Region / Country Variations *(local extension)*
+
+**Vote when**: the story rolls out across multiple regions or countries and those regions differ on something *real* — regulations, tax, data residency, payment methods, currency, holidays, support hours, language(s) bundled in. Pick this card when *rollout sequencing across regions* is the dominant slicing question.
+
+**Example**: *As a marketer, I can run a launch campaign across our markets so each region sees the right offer and the right legal disclaimers.*
+
+**Slicing questions**:
+- Can you split the story to ship in one region first and enhance with the others later?
+- Which region has the simplest regulatory / locale footprint — ship that one first and use it to learn? Or: which region carries the most domain-specific complexity (tax, data residency, payment methods) and should be deferred until the simpler regions have shipped?
+
+**Typical children**:
+- "…in the **US** only (single currency, single language, simple tax rules)."
+- "…in **EMEA** (multi-currency, GDPR data residency, VAT rules, ~24 languages)."
+- "…in **France** specifically (CNIL data residency, French-only UI, French tax)."
+- "…in **APAC** (multi-currency, RTL not needed, region-specific payment methods like Alipay)."
+- "…in **LATAM** (Spanish + Portuguese, region-specific payment methods like Pix, Boleto)."
+
+**Agent notes**:
+- This card overlaps with **#5 Data Variations**. Pick **#13** when *rollout sequencing across regions* is what makes the story large (regulatory / launch-by-launch concerns dominate). Pick **#5** when the data shape itself varies (e.g. address format, currency, units) but the rollout is uniform.
+- This card also overlaps with **#14 Language Variations**. Pick **#13** when language is just one of several locale concerns (regulation + currency + language bundle together). Pick **#14** when translation / i18n is the *only* axis that changes.
+
+---
+
+## #14 — Language Variations *(local extension)*
+
+**Vote when**: the story needs to ship in multiple languages and the dominant cost is **localisation** — translation strings, RTL layout, plural rules, date/number formats — *not* the rules or data shape themselves. Pick this card when *which language ships first* is the dominant slicing question.
+
+**Example**: *As a customer, I can browse the product catalogue in my preferred language so the description and reviews are intelligible to me.*
+
+**Slicing questions**:
+- Can you split the story to ship in one language first and add the others later?
+- Or: which language unlocks the most users — ship that one first and enhance with the rest? Or: which language carries the most i18n surprises (RTL, plural-rules, glyph-extending fonts) and should be deferred until the easier languages have proven the architecture?
+
+**Typical children**:
+- "…in **English** (LTR, default plural rules, minimal hardening)."
+- "…in **French** (LTR, French-specific plural rules: zero/one/other; accented characters)."
+- "…in **Japanese** (LTR, no plurals, glyph-heavy fonts, vertical-writing optional)."
+- "…in **Arabic** (RTL, complex plural rules: zero/one/two/few/many/other, mirrored UI)."
+- "…in **German** (LTR, long compound words — UI must accommodate ~30 % string growth)."
+
+**Agent notes**:
+- This card overlaps with **#5 Data Variations**. Pick **#14** when only the *strings* change. Pick **#5** when the data structure itself varies (e.g. CJK addresses, different name field counts, currency formats).
+- This card overlaps with **#13 Region/Country Variations**. Pick **#14** when language is the only locale concern (no regulatory / payment / tax differences). Pick **#13** when language travels in a bundle with region-specific concerns.
+- The first language ships the i18n architecture itself (extraction pipeline, translation memory, locale resolver, RTL primitives). Subsequent languages should be cheap by design — if a candidate child for "second language" still costs as much as the first, the architecture wasn't right and the team should re-vote.
+
+---
+
+## #15 — Data Source Variations *(local extension — Data Platform)*
+
+**Vote when**: the story ingests data from multiple upstream systems, and each system carries its own connection model — auth scheme, transport (REST / SFTP / CDC stream / webhook), schema, refresh cadence, rate-limits, ownership. Pick this card when *which source ships first* is the dominant slicing question.
+
+**Example**: *As a data analyst, I want a unified customer view that merges data from CRM, ERP, and product-analytics so I can answer revenue questions without joining three systems by hand.*
+
+**Slicing questions**:
+- Can you split the story to ingest from one source first and add the others later?
+- Which source has the simplest connection model (e.g. file drop, public API) — ship that one first to validate the pipeline architecture? Or: which source is the most operationally critical and should be deferred until the architecture is hardened?
+
+**Typical children** *(generic)*:
+- "…from **Salesforce CRM** (REST API + OAuth2, daily refresh)."
+- "…from **SAP ERP** (IDoc / batch SFTP, hourly file drop)."
+- "…from **Postgres replica** (CDC stream via Debezium / Kafka, near-real-time)."
+- "…from **third-party REST API** (rate-limited, public token auth)."
+- "…from **manual CSV upload** (one-off historical backfill)."
+
+**Typical children** *(pharma / health-data platform)*:
+- "…from **Veeva CRM** (OneKey HCP master data, REST API)."
+- "…from **IQVIA Xponent** (sales-rep performance, file drop)."
+- "…from **Komodo / Symphony** (US prescription claims, partner SFTP)."
+- "…from **Marketing Cloud / Eloqua** (engagement events, webhook)."
+- "…from **internal master data hub** (REST API, OneSecurity)."
+
+**Agent notes**:
+- Overlaps with **#5 Data Variations**. Pick **#15** when the *connection model* is what makes the story large (auth / transport / refresh cadence dominates). Pick **#5** when the data *shape* varies but the connection is uniform.
+- Overlaps with **#11 Platform Variations**. Pick **#15** when the platform sits *upstream* of your system (you ingest *from* it). Pick **#11** when the platform is *the user's runtime* (web / mobile / kiosk).
+- The first source ships the ingestion architecture (extractor, schema registry, error queue, monitoring, replay). Subsequent sources should mostly be configuration — if a candidate child for "second source" still costs as much as the first, the architecture wasn't right and the team should re-vote.
+
+---
+
+## #16 — Activation Target Variations *(local extension — Data Platform)*
+
+**Vote when**: the story exposes transformed data to multiple downstream consumers, and each target carries its own delivery model — push vs pull, schema, freshness SLA, authorization, governance, audit requirements. Pick this card when *which consumer ships first* is the dominant slicing question. This is the mirror image of #15.
+
+**Example**: *As a marketing operations lead, I want our customer-360 attributes activated in our marketing platforms so campaigns can target by engagement score and last-purchase date without me exporting CSVs.*
+
+**Slicing questions**:
+- Can you split the story to activate to one target first and add the others later?
+- Which target has the simplest delivery model (e.g. read from the warehouse) — ship that one first to validate the data product? Or: which target carries the strictest SLA / governance and should be deferred until the data product is proven on simpler consumers?
+
+**Typical children** *(generic)*:
+- "…into **Snowflake / BigQuery** (warehouse table, daily refresh — BI consumers read from here)."
+- "…into **Tableau / Power BI** (dashboard refresh, warehouse-backed)."
+- "…into **Salesforce CRM** (reverse-ETL via Hightouch / Census, daily upsert)."
+- "…into **Marketing Cloud / Marketo** (audience push, daily)."
+- "…into **internal feature store** (model training, hourly batch)."
+- "…into **streaming topic** (real-time Kafka, downstream microservices)."
+- "…via **CSV export** (manual / SFTP for partner)."
+
+**Typical children** *(pharma / health-data platform)*:
+- "…into **Veeva CRM** (HCP segment / next-best-action, daily reverse-ETL)."
+- "…into **Marketing Cloud** (HCP engagement audiences, weekly push)."
+- "…into **Power BI / Tableau** (HCP-360 dashboard for field reps)."
+- "…into **internal feature store** (HCP propensity model, batch retraining)."
+- "…into **partner SFTP** (regulatory / compliance reporting)."
+- "…into **internal microservice API** (next-best-action service for the HCP portal)."
+
+**Agent notes**:
+- Mirror of **#15** — same shape, opposite direction. Use **#15** for *ingest* slicing, **#16** for *activation* slicing. When a story does both ingest *and* activation, the team should usually slice by source first (closer to the data) and treat targets as a follow-up Epic.
+- Overlaps with **#6 Interface Variations**. Pick **#16** when the *downstream system* is the natural slicing axis (each consumer has its own delivery model and SLA). Pick **#6** when the user-facing UI is what varies (web vs mobile vs CLI of the *same* system).
+- Overlaps with **#11 Platform Variations**. Pick **#16** when the platform sits *downstream* of your system. Pick **#11** when the platform is *the user's runtime*.
+- The first activation ships the architecture (reverse-ETL adapter or push connector, schema mapping, error / replay queue, audit log). Subsequent targets should mostly be configuration — if a candidate child for "second target" still costs as much as the first, the architecture wasn't right and the team should re-vote.
 
 ---
 

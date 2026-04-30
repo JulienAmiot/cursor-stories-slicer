@@ -1,6 +1,6 @@
 # Humanizing Work — Story Splitting Flowchart
 
-A textual rendering of Richard Lawrence's *How To Split A User Story* flowchart (`../../../humanizing-work-richard-lawrence/HW-Story-Splitting-Flowchart.pdf`, © 2011-2020 Humanizing Work, last updated 2020-10-01).
+A textual rendering of Richard Lawrence's *How To Split A User Story* flowchart (© 2011–2020 Humanizing Work, last updated 2020-10-01). Original guide and PDF: <https://www.humanizingwork.com/the-humanizing-work-guide-to-splitting-user-stories/>. The PDF itself is not redistributed in this repo — fetch it from the upstream URL when the team wants the visual.
 
 This is the **fallback** dimension catalogue and — more importantly — the **"is the story small enough?" gate** used between phases 4, 5, 6 of the Split Poker session.
 
