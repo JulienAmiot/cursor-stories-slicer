@@ -71,7 +71,21 @@ Format: each node is a heading. Leaves get `[leaf]`. Created Jira keys (added in
 ##### L2.B.1 — …
 …
 
+## BDD persistence mode
+
+Filled in phase 0 — drives how phase 7 / 9 store the Gherkin.
+
+- **Mode**: `XRay Cucumber` | `AC-Gherkin` *(circle one)*
+- **Acceptance Criteria field id** *(both modes use it for non-Gherkin AC; AC-Gherkin mode also stores Gherkin here)*: `customfield_XXXXX`
+- **XRay Test issue type id** *(only used in XRay Cucumber mode)*: `<id or "n/a">`
+- **Cucumber/Gherkin custom field id** *(only used in XRay Cucumber mode)*: `<id or "n/a">`
+
 ## Gherkin scenarios (per leaf)
+
+Format adapts to the mode:
+
+- In **XRay Cucumber mode**, each Scenario becomes its own Test issue. List them under each leaf.
+- In **AC-Gherkin mode**, all Scenarios for a leaf are bundled into the leaf's AC field — list them once per leaf, no separate Test issues.
 
 ### L3.A.1.a — *<leaf summary>* (→ ABC-457)
 
@@ -96,10 +110,12 @@ Feature: <leaf summary>
     Then …
 ```
 
-XRay Test issues to create:
+*XRay Cucumber mode only* — Test issues to create:
 
 - `[ABC-457] <happy path scenario title>` — Test, Cucumber, Scenario
 - `[ABC-457] <unhappy path scenario title>` — Test, Cucumber, Scenario
+
+*AC-Gherkin mode only* — the Feature block above is concatenated to the leaf's AC field at create time; no extra issues.
 
 ### L3.A.1.b — …
 
@@ -110,8 +126,8 @@ XRay Test issues to create:
 ## Persistence plan (phase 9 preview)
 
 - Stories to create: <N> (<list of L1 + L2 + L3 nodes>)
-- XRay Test issues to create: <M>
-- Issue links: <X> "is split by", <Y> "Tests"
+- XRay Test issues to create: <M> *(0 in AC-Gherkin mode)*
+- Issue links: <X> `Work item split` (parent → child), <Y> `Test` *(0 in AC-Gherkin mode)*
 
 ## Persistence log (filled during phase 9)
 

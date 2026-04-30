@@ -57,16 +57,33 @@ Scenario: Editor approves a draft with no comments
   ...
 ```
 
-## XRay Test issue template
+## Persistence modes
 
-One Gherkin Scenario maps to one Jira issue of issue type **Test**. The exact persistence shape depends on what the Jira instance exposes — the skill picks one of two modes during phase 0:
+The skill runs in one of two modes, chosen at the end of phase 0 based on what the Jira instance exposes. This decides where the Gherkin lives.
 
-- **Cucumber-field mode** (when XRay's Cucumber/Gherkin custom field is detected): standard XRay Cucumber test, with the Scenario body in the dedicated field.
-- **Description-fallback mode** (when only the `Test` issue type exists but no Cucumber custom field is exposed — common when XRay issue types are enabled without the XRay app's custom fields): the Test issue carries the Gherkin in its **`description`** field inside a fenced ```gherkin``` block, plus a `gherkin` label for discoverability.
+### Mode A — XRay Cucumber mode
 
-Both modes keep the traceability link `Test` (outward `tests`) from each Test issue to its parent leaf story.
+Used when **both** are detected on the project:
 
-### Fields the agent must populate
+1. The XRay **`Test`** issue type, *and*
+2. A Cucumber/Gherkin custom field on that Test type.
+
+In this mode, **one Gherkin Scenario = one `Test` issue** linked to its leaf story with the `Test` link type (outward `tests`).
+
+### Mode B — AC-Gherkin mode (default fallback)
+
+Used when **either** of the above is missing — including the common case where the XRay issue types are enabled but the XRay app's custom fields are not (e.g. `sanofi.atlassian.net / AIA`).
+
+In this mode:
+
+- **No Test issues are created.**
+- Every Scenario for a given leaf is bundled into a single fenced ```gherkin``` block.
+- That block is written into the leaf story's **Acceptance Criteria** custom field at create time, **after** the standard bullet AC list.
+- Warn the user once (in phase 0) that this mode is in effect.
+
+If even the Acceptance Criteria field can't be detected on the Story type, write the same content into the `description` field under an `## Acceptance Criteria` heading and add a `gherkin` label.
+
+### Fields the agent must populate (Mode A only)
 
 | Field | Source | Notes |
 |---|---|---|
@@ -81,16 +98,20 @@ Both modes keep the traceability link `Test` (outward `tests`) from each Test is
 
 If any of these custom field ids could not be detected in phase 0, **stop** and ask the user. Do not guess `customfield_10000`-style ids.
 
-### Linking the Test to the Story
+### Linking the Test to the Story (Mode A only)
 
 After creating the Test issue, link it to the parent leaf story with `createIssueLink`:
 
 - Preferred link type: **`Test`** (outward `tests`, inward `is tested by`). On Jira Cloud this is typically the singular `Test` link type — verify with `getIssueLinkTypes` before calling.
 - If `Test` is not available in the instance's `getIssueLinkTypes` output, fall back to **`Relates`** and warn the user that XRay automation may not pick up the relation.
 
+In Mode B (AC-Gherkin) there is nothing to link — the Gherkin lives on the story itself.
+
 ### Example payloads
 
-**Cucumber-field mode** — for a leaf story `ABC-456` with one Scenario:
+#### Mode A — XRay Cucumber mode
+
+For a leaf story `ABC-456` with one Scenario:
 
 ```json
 {
@@ -107,24 +128,9 @@ After creating the Test issue, link it to the parent leaf story with `createIssu
 }
 ```
 
-Replace `customfield_XXXXX_*` placeholders with the actual ids captured in phase 0. Use whatever shape the `createJiraIssue` tool descriptor expects (read its JSON schema before calling).
+Replace `customfield_XXXXX_*` placeholders with the actual ids captured in phase 0.
 
-**Description-fallback mode** — for the same story when no Cucumber field is exposed:
-
-```json
-{
-  "cloudId": "<from phase 0>",
-  "projectKey": "ABC",
-  "issueTypeName": "Test",
-  "summary": "[ABC-456] Content manager publishes a draft directly",
-  "additionalFields": {
-    "description": "**Gherkin scenario** (no XRay Cucumber field on this instance — Gherkin lives here)\n\n```gherkin\n@DIM-1 @story:ABC-456\nScenario: Content manager publishes a draft directly\n  Given I am signed in as a content manager\n  And I have a draft article titled \"Q4 launch\"\n  When I click \"Publish\"\n  Then the article is visible on the public homepage\n  And the article's status is \"Published\"\n```"
-  },
-  "labels": ["split-poker-1", "gherkin"]
-}
-```
-
-Then link (both modes):
+Then link the Test back to the leaf story:
 
 ```json
 {
@@ -135,7 +141,31 @@ Then link (both modes):
 }
 ```
 
-Direction follows `getIssueLinkTypes`: outward `tests`, inward `is tested by` — so the **Test issue** is the *outward* side and the **story** is the *inward* side, i.e. `outwardIssueKey = <new Test key>`, `inwardIssueKey = <leaf story key>`. Verify with `getIssueLinkTypes` first because some instances rename the link.
+Direction follows `getIssueLinkTypes`: outward `tests`, inward `is tested by` — so the **Test issue** is the *outward* side and the **story** is the *inward* side. Verify with `getIssueLinkTypes` first because some instances rename the link.
+
+#### Mode B — AC-Gherkin mode
+
+No separate Test issue. Instead, the leaf story is created with both bullet AC **and** the Gherkin block in its Acceptance Criteria field. Example for the same story (here using `customfield_10042` as observed on `sanofi.atlassian.net / AIA`):
+
+```json
+{
+  "cloudId": "<from phase 0>",
+  "projectKey": "ABC",
+  "issueTypeName": "Story",
+  "summary": "Content manager publishes a draft directly to the corporate website",
+  "additionalFields": {
+    "description": "As a content manager, I can publish a news story directly to the corporate website so I don't need a reviewer for breaking-news content.",
+    "customfield_10042": "**Acceptance criteria**\n\n- Editor sees a 'Publish' button on every draft they own.\n- Clicking 'Publish' moves the article to status 'Published' immediately.\n- The article appears on the public homepage within 5 seconds.\n\n**Gherkin scenarios** (XRay Cucumber field unavailable — scenarios live here)\n\n```gherkin\n@DIM-1 @story:ABC-456\nFeature: Content manager publishes a draft directly\n  As a content manager\n  I want to publish a draft straight to the homepage\n  So that breaking news ships without a reviewer\n\n  Background:\n    Given I am signed in as a content manager\n    And I have a draft article titled \"Q4 launch\"\n\n  Scenario: Direct publish appears on the homepage\n    When I click \"Publish\"\n    Then the article is visible on the public homepage\n    And the article's status is \"Published\"\n\n  Scenario: Already-published article cannot be re-published\n    Given the article \"Q4 launch\" is already published\n    When I open it\n    Then the \"Publish\" button is disabled\n```"
+  },
+  "labels": ["split-poker-1", "gherkin"]
+}
+```
+
+Notes:
+
+- The exact `customfield_10042` id is **per-instance** — never hard-code it; always pull it from the field-meta call in phase 0.
+- All Scenarios for a leaf go in the **same** AC block (one `Feature` + many `Scenario`s), not separate fields.
+- If the AC custom field can't be located, write the same block into `description` instead and tag with `gherkin`.
 
 ## Quality checks before persisting
 
