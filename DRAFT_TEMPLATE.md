@@ -1,8 +1,10 @@
 # Draft template — `tree.md`
 
-Used in **phase 8** of SKILL.md. Copy this template, fill placeholders, and save to `slicing-sessions/<YYYY-MM-DD>-<ISSUE_KEY>/tree.md` in the user's repo (not in the skill folder).
+Used in **phase 8** of [SKILL.md](SKILL.md). Copy this template, fill placeholders, and save to `slicing-sessions/<YYYY-MM-DD>-<ISSUE_KEY>/tree.md` in the user's repo (not in the skill folder).
 
-Update `tree.md` incrementally throughout the session — it's the single source of truth that reflects where the conversation is. After phase 9, append the created issue keys next to each node.
+The skill produces a **flat leaf list** (the Cartesian product of confirmed value sets), not a recursive tree — so the draft is structured around rounds and a leaves table, not nested headings.
+
+Update incrementally throughout the session — the draft is the single source of truth for what the agent and the user have agreed on.
 
 ```markdown
 # Slicing session — <ISSUE_KEY> — <YYYY-MM-DD>
@@ -20,19 +22,18 @@ Update `tree.md` incrementally throughout the session — it's the single source
   > <copy of the original description>
 
 - **Original acceptance criteria**:
-
   - <AC 1>
   - <AC 2>
 
 ## Linked context
 
-Captured in phase 1 — referenced by the agent when suggesting dimension values.
+Captured in phase 1 — quoted by the agent when suggesting dimension values during rounds.
 
 ### Confluence pages
 
 | Page id | Title | Source link | First lines |
 |---|---|---|---|
-| `123456` | "<title>" | [<url>](<url>) | First ~2 lines summarizing the page… |
+| `123456` | "<title>" | [<url>](<url>) | First ~2 lines summarising the page… |
 
 ### Attachments on the source issue
 
@@ -48,13 +49,14 @@ Captured in phase 1 — referenced by the agent when suggesting dimension values
 | ABC-100 | "is blocked by" | <summary> |
 | ABC-200 | "relates to" | <summary> |
 
-## Modes
+## Modes & configuration
 
-- **BDD persistence**: `XRay Cucumber` | `AC-Gherkin` *(circle one)*
+- **`MAX_DIMENSIONS`**: `3` *(default; can be overridden at session start)*
+- **BDD persistence**: `XRay Cucumber` | `AC-Gherkin`
   - **Acceptance Criteria field id**: `customfield_XXXXX`
   - **XRay Test issue type id** *(XRay Cucumber only)*: `<id or "n/a">`
   - **Cucumber/Gherkin custom field id** *(XRay Cucumber only)*: `<id or "n/a">`
-- **Slicing**: `Down-one` (source level 1 or 2) | `Same-level` (source level 0) *(circle one)*
+- **Slicing mode**: `Down-one` (source level 1 or 2) | `Same-level` (source level 0)
   - **Child level**: <0 | 1>
   - **Child catalogue**: `Story`, `Development Task`, `Task`, `Bug`, `Spike`, … *(types available at the child level on this project)*
 
@@ -69,128 +71,105 @@ Captured in phase 1 — referenced by the agent when suggesting dimension values
 
 | Rank | Dim # | Dimension | Votes | Voters |
 |------|-------|-----------|-------|--------|
-| 1 | 6 | Interface Variations | 3 | Alice, Carol, Dan |
-| 2 | 2 | Business Rule Variations | 2 | Bob, Eve |
-| 3 | 1 | Workflow Steps | 2 | Frank, Grace |
-| 4 | 4 | Simple/Complex | 1 | … |
+| 1 | 9 | User Roles | 3 | Alice, Carol, Dan |
+| 2 | 1 | Workflow Steps | 2 | Bob, Eve |
+| 3 | 2 | Business Rule Variations | 2 | Frank, Grace |
+| 4 | 4 | Simple/Complex | 1 | … *(below cut-off)* |
 
-**Slicing axes (in order)**: #6 Interface Variations → #2 Business Rule Variations → #1 Workflow Steps.
+**Slicing axes** *(in vote order)*: #9 User Roles → #1 Workflow Steps → #2 Business Rule Variations.
+**Rounds the team kept**: <1 | 2 | 3>  *(set by the continue/stop gate at the end of each round)*
 
-**Slicing depth chosen by team**: <1 | 2 | 3>  *(filled at the continue/stop gate of each phase — the level at which the team said "stop")*
+## Round 1 — values of #<rank-1 dim>
 
-## Dimension values used
+> *Slicing question used*: "<question from DIMENSIONS.md>"
 
-For each level the team kept, record the final value set the user confirmed.
+Suggested values (with source notes):
 
-### L1 (#6 Interface Variations)
-1. *Simple text-input UI* — keep
-2. *Fancy calendar UI* — keep
-3. ~~*Voice UI*~~ — dropped at confirm time
+1. *<value-a>* — rationale / quote from Linked context.
+2. *<value-b>* — …
+3. *<value-c>* — …
 
-### L2 (#2 Business Rule Variations) — applied per L1 child
-- **L1.A**: P1 / P2 / P3
-- **L1.B**: P1 / P2
+**Confirmed values**: `[a, b, c]`  *(short slug-safe labels — these become the value letters in leaf ids)*
 
-### L3 (#1 Workflow Steps) *(only if reached)*
-- **L2.A.1**: Intake / Triage / Resolve
+## Round 2 — values of #<rank-2 dim>  *(skip section if user stopped after round 1)*
 
-## Tree
-
-Format: each node is a heading. Leaves get `[leaf]`. Created Jira keys (added in phase 9) are appended in `(→ ABC-456)`. Each node also carries its chosen `issueType` (locked in phase 9.1).
-
-### L1 — applied dimension #6 Interface Variations
-
-#### L1.A — As a … I can … so that …  `Story`  *(→ filled after phase 9)*
-- AC: …
-- AC: …
-- *Slicing question used*: "Is there a simple version of the interface you could do first?"
-- *Value used*: "Simple text-input UI"
-
-##### L2.A.1 — applied dimension #2 Business Rule Variations  `Story`  *(→ …)*
-- AC: …
-- *Value used*: "P1"
-
-###### L3.A.1.a — applied dimension #1 Workflow Steps `[leaf]`  `Story`  *(→ …)*
-- AC: …
-- AC: …
-- *Value used*: "Intake"
-
-###### L3.A.1.b — `[leaf]`  `Development Task`  *(→ …)*
-- AC: …
-- *Value used*: "Triage" — suggested `Development Task` because this is internal queue-routing logic with peer-reviewed code, no end-user surface.
-
-##### L2.A.2 — `[leaf]`  `Story`  *(→ …)*
-- AC: …
-
-#### L1.B — …  `Story`
-- AC: …
-- *Slicing question used*: …
-
-##### L2.B.1 — …
 …
+**Confirmed values**: `[d, e]`
 
-## Gherkin scenarios (per leaf)
+## Round 3 — values of #<rank-3 dim>  *(skip section if user stopped after round 2)*
 
-Format adapts to the mode:
+…
+**Confirmed values**: `[f, g, h, i]`
 
-- In **XRay Cucumber mode**, each Scenario becomes its own Test issue. List them under each leaf.
-- In **AC-Gherkin mode**, all Scenarios for a leaf are bundled into the leaf's AC field — list them once per leaf, no separate Test issues.
+## Cartesian product
 
-### L3.A.1.a — *<leaf summary>* (→ ABC-457)
+`N_leaves = |round 1| × |round 2| × |round 3| = 3 × 2 × 4 = 24`
+
+If `N_leaves > 30`, the agent warned and offered a trim. The user's response is recorded here:
+
+> *"<accept | trim — list what was dropped>"*
+
+## Leaves
+
+One row per Cartesian-product tuple. The `id` column concatenates `<dim><value>` pairs in vote order — exactly the user's reference scheme.
+
+| # | Leaf id | Tuple | Summary | Issue type | Scenario | Created key |
+|---|---|---|---|---|---|---|
+| 1 | `9a1d2f` | (a, d, f) | "<composed summary>" | `Story` | `accepted` | *(filled in phase 9)* |
+| 2 | `9a1d2g` | (a, d, g) | "<composed summary>" | `Story` | `accepted` | *(…)* |
+| … | … | … | … | … | … | … |
+| 24 | `9c1e2i` | (c, e, i) | "<composed summary>" | `Story` | `skipped — needs scenario later` | *(…)* |
+
+`Scenario` legend: `proposed` (agent draft, not yet reviewed) → must move to `accepted | edited | replaced | skipped` before phase 8.
+
+## Per-leaf scenarios *(AC-Gherkin mode)* / per-leaf Test issues *(XRay Cucumber mode)*
+
+For each leaf, list the locked Gherkin block. In AC-Gherkin mode, each block goes verbatim into the leaf's Acceptance Criteria field. In XRay Cucumber mode, each `Scenario:` becomes one Test issue.
+
+### `9a1d2f` — *<summary>*
 
 ```gherkin
-@DIM-1 @story:ABC-457
-Feature: <leaf summary>
-  As a …
-  I want …
-  So that …
+@DIM-9 @DIM-1 @DIM-2 @leaf:9a1d2f
+Feature: <summary>
+  As a <role-a>
+  I want <step-d-action>
+  So that <value tied to rule-f>
 
   Background:
     Given …
 
-  Scenario: <happy path>
-    Given …
-    When …
-    Then …
-
-  Scenario: <unhappy path>
+  Scenario: <main behaviour>
     Given …
     When …
     Then …
 ```
 
-*XRay Cucumber mode only* — Test issues to create:
-
-- `[ABC-457] <happy path scenario title>` — Test, Cucumber, Scenario
-- `[ABC-457] <unhappy path scenario title>` — Test, Cucumber, Scenario
-
-*AC-Gherkin mode only* — the Feature block above is concatenated to the leaf's AC field at create time; no extra issues.
-
-### L3.A.1.b — …
+### `9a1d2g` — *<summary>*
 
 ```gherkin
 …
 ```
 
+*(Repeat per leaf. Skipped leaves get a `*(no scenario yet — backfill before development)*` placeholder.)*
+
 ## Persistence plan (phase 9 preview)
 
-- **Items to create**: <N> total — broken down by issue type:
+- **Leaves to create**: <N> — broken down by issue type:
   - `Story`: <a>
   - `Development Task`: <b>
   - `Task`: <c>
   - `Bug`: <d>
   - `Spike`: <e>
-  - …
-- **By level**: L1=<i>, L2=<j>, L3=<k>
-- **Parent assignments**:
-  - Down-one mode: L1 parent = `<source>`; L2 parent = its L1 ancestor; L3 parent = its L2 ancestor.
-  - Same-level mode: every new item's parent = `<source.parent>`.
-- **XRay Test issues to create**: <M> *(0 in AC-Gherkin mode)*
-- **Issue links**: <X> `Work item split` (parent → child), <Y> `Test` *(0 in AC-Gherkin mode)*
+- **Parent assignment** *(one rule, applied to every leaf)*:
+  - Down-one mode: parent = `<source key>`.
+  - Same-level mode: parent = `<source's parent key>`.
+- **Issue links to create**: <N> of `Work item split` (source → leaf, or source's parent → leaf).
+- **XRay Test issues to create** *(XRay Cucumber mode only)*: `<sum of accepted Scenarios across leaves>`. AC-Gherkin mode → 0.
+- **Skipped leaves** *(no scenario yet)*: <K> — labelled `needs-gherkin` on creation.
 
 ## Source disposition (same-level mode only)
 
-After all children are created and linked, the team chose:
+After all leaves are created and linked, the team chose:
 
 - [ ] **Leave** the original `<SOURCE_KEY>` as-is — split links record the relation (recommended).
 - [ ] **Transition + comment**: move `<SOURCE_KEY>` to `<status>` with comment "Superseded by <new keys>".
@@ -200,8 +179,9 @@ After all children are created and linked, the team chose:
 
 | Step | Action | Result | Key / URL |
 |------|--------|--------|-----------|
-| 1 | createJiraIssue (L1.A, Story, parent=<root>) | OK | ABC-501 |
-| 2 | createIssueLink (root → ABC-501, "split to") | OK | — |
+| 1 | createJiraIssue (`9a1d2f`, Story, parent=<source>) | OK | ABC-501 |
+| 2 | createIssueLink (source → ABC-501, "split to") | OK | — |
+| 3 | createJiraIssue (Test for `9a1d2f` Scenario 1) *(XRay Cucumber only)* | OK | ABC-T-501-1 |
 | … | | | |
 | N | transitionJiraIssue (`<SOURCE_KEY>` → `Won't Do`) *(same-level mode only)* | OK | — |
 ```
@@ -209,7 +189,7 @@ After all children are created and linked, the team chose:
 ## Notes
 
 - All placeholders enclosed in `<…>` must be filled. If a value is unknown, write `<TBD>` and bring it up explicitly.
-- Keep the *exact same heading structure* (`L1.A`, `L2.A.1`, `L3.A.1.a`) — it makes the tree machine-parseable for `tree.json`.
+- Leaf ids follow the scheme `<dim><value><dim><value>...` in vote order, using lower-case slug-safe labels — e.g. `9a1d2f`, `9a1d2g`, `9c1e2i`. They round-trip through `tree.json`.
 - The Gherkin code-blocks must use a triple-backtick fence with the `gherkin` language so any reviewer's IDE highlights them.
-- The `issueType` for each node is decided in phase 9.1; show the agent's suggestion + rationale, then the user's locked choice. Never silently default — always show the suggestion explicitly.
-- After phase 9, every `(→ …)` placeholder must be replaced with the real issue key.
+- The `Issue type` column is decided in phase 7.3 and confirmed in phase 9.1; show the agent's suggestion + rationale, then the user's locked choice. Never silently default — always show the suggestion explicitly.
+- After phase 9, the `Created key` column on every leaf row must be filled with the real Jira key.

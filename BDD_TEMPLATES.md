@@ -33,27 +33,30 @@ Rules the agent must respect when drafting:
 - Use the present tense in `Given`, the present tense in `When`, the present or future in `Then`.
 - Each Scenario must be runnable independently. Anything shared lives in `Background`.
 
-### Minimum coverage per leaf story
+### Minimum coverage per leaf
 
-- 1 happy-path Scenario.
-- 1 unhappy-path Scenario when the leaf came from a dimension that implies one:
-  - **#10 Happy/Unhappy** → mandatory unhappy.
-  - **#2 Business Rule Variations** → one Scenario per rule branch.
-  - **#5 Data Variations** → one Scenario per data class slated for this leaf.
-  - **#8 Operations (CRUD)** → at least one positive + one negative (e.g. delete forbidden when …).
-  - **#11 Platform Variations** → one Scenario per platform when behavior actually differs (otherwise platform is a tag).
+A leaf is one tuple from the Cartesian product (e.g. `9a1d2f` = role *a*, step *d*, rule *f*). Coverage rules:
+
+- **1 happy-path Scenario** — required.
+- **1 unhappy-path Scenario** — required when **any** dimension in the tuple implies one:
+  - **#10 Happy/Unhappy** if the tuple value is the *unhappy* bucket → unhappy mandatory.
+  - **#2 Business Rule Variations** when the rule value names a failure / edge case (e.g. *P1*, *expired card*).
+  - **#8 Operations (CRUD)** for delete / forbidden actions → at least one negative.
+  - **#5 Data Variations** when the data class has known invalid forms.
+- **More Scenarios** are welcome but not required — the leaf is *already* the smallest cut, so don't re-introduce fan-out by stacking many Scenarios.
 
 ### Tagging
 
-Use Gherkin tags for traceability and XRay metadata:
+Use Gherkin tags for traceability and XRay metadata. Because each leaf sits at the intersection of every kept dimension, tag for **all** of them — not just one:
 
-- `@<DIM>-N` — slicing dimension that produced the parent (e.g. `@DIM-6` for Interface Variations).
+- `@DIM-<N>` — one tag per dimension that contributed to this leaf (e.g. `@DIM-9 @DIM-1 @DIM-2`).
+- `@leaf:<leaf-id>` — the canonical leaf id from `tree.json` (e.g. `@leaf:9a1d2f`). Survives even before the Jira key is known.
 - `@story:<KEY>` — the leaf story's Jira key (filled after phase 9 creation, then back-edited).
 - `@severity:critical|high|medium|low` — optional, for triage.
 
 ```gherkin
-@DIM-1 @story:ABC-456
-Scenario: Editor approves a draft with no comments
+@DIM-9 @DIM-1 @DIM-2 @leaf:9a1d2f @story:ABC-456
+Scenario: L1 engineer triages a P1 incident at intake
   ...
 ```
 
