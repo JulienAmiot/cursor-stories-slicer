@@ -48,12 +48,17 @@ Never skip phases. Never persist anything to Jira before phase 9 with an explici
 
    List up to 25 results. Ask the user to pick one by number or key.
 3. Call `getJiraIssue` for the chosen key. Show: summary, issue type, status, description, acceptance criteria, current parent / children. This becomes the **root item**.
-4. Call `getJiraProjectIssueTypesMetadata` for the project. Identify:
-   - The Story issue type id (used for child stories).
-   - Any **XRay** issue types (look for names containing "Test", "Test Plan", "Test Set"). Capture the id of the XRay **Test** type. If absent, warn the user and offer to fall back to plain Gherkin attached to the leaf story description.
-5. Call `getJiraIssueTypeMetaWithFields` for the XRay Test type to surface the Cucumber Gherkin custom field id (commonly `customfield_xxxxx` named "Cucumber Test", "Gherkin Test Definition", or similar). Record this field id verbatim — you will use it in `createJiraIssue` later.
+   - If the root issue type is **not** `Epic` or `Story` (e.g. `Task`, `Feature`, `Enabler`), warn the user: *"This is a `<type>`, not an Epic or Story — slicing patterns assume user-facing stories. Continue anyway?"* Proceed only on explicit confirmation.
+4. Call `getJiraProjectIssueTypesMetadata` for the project. Identify and record:
+   - **Story** issue type id (used for slice children).
+   - **Spike** issue type id, if present (used when dimension #12 wins).
+   - **XRay Test** issue type id (look for `name = "Test"` with a description mentioning *Xray*). Also record `Test Set`, `Test Plan`, `Test Execution`, `Precondition` if present — they hint that XRay is fully installed.
+   - If no `Test`-like XRay issue type exists, warn the user and switch to **plain-Gherkin mode**: scenarios will live in the leaf story's description / a comment, with no separate Test issues.
+5. Call `getJiraIssueTypeMetaWithFields` for the XRay Test type and look for a Cucumber/Gherkin custom field — commonly named "Cucumber Test", "Cucumber Scenario", "Gherkin Test Definition", "Test Type", "Generic Test Definition", or "Manual Test Steps". Record matched ids verbatim.
+   - **If no Cucumber/Gherkin field is exposed on the Create screen** (some Jira instances enable XRay issue types without enabling the XRay app's custom fields, or hide them on Create and only show them on Edit), switch to **Test-with-description-fallback mode**: still create one `Test` issue per Scenario, but put the full Gherkin block inside the `description` field of the Test issue and add a `gherkin` label. This preserves traceability without invented field ids.
+   - Surface the chosen mode to the user before phase 9: *"XRay Cucumber field not detected — I'll create Test issues with the Gherkin block in the description and a `gherkin` label. OK?"*
 
-If any field detection fails, **ask** rather than guess. Do not invent custom field ids.
+If any field detection is ambiguous, **ask** rather than guess. Do not invent custom field ids.
 
 ## Phase 2 — Roster of voters
 
@@ -171,11 +176,15 @@ Both files are **drafts**. Nothing is in Jira yet.
       - `issueTypeName`: `Story` (or the project's child-of-Epic story type).
       - `summary`, `description`, acceptance criteria block.
       - For root's direct children: set the parent / Epic Link to the root issue key.
-   2. For every parent → child pair created, call `createIssueLink` with link type `is split by` (or the team's preferred type — confirm at runtime via `getIssueLinkTypes`). Fall back to `Relates`.
+   2. For every parent → child pair created, call `createIssueLink`. Pick the link type at runtime from `getIssueLinkTypes`, in this preference order:
+      1. `Work item split` (outward `split to`, inward `split from`) — the canonical "this story was split into…" link.
+      2. `Child-Issue` (outward `is parent task of`).
+      3. `Relates` — last-resort fallback (warn the user that semantics are weaker).
    3. For each leaf story, for each Gherkin scenario, call `createJiraIssue` with:
       - `issueTypeName`: the **XRay Test** type captured in phase 0.
-      - The Cucumber/Gherkin custom field id captured in phase 0, populated with the scenario body.
-      - Standard `Tests` link (or `createIssueLink` with `Tests`) to its parent leaf story.
+      - **If Cucumber/Gherkin custom field was detected**: populate that field with the Scenario body.
+      - **If not (Test-with-description-fallback mode)**: put the full Gherkin block (fenced ```gherkin```) in the `description` field and add label `gherkin`.
+      - Then link the new Test issue to its parent leaf story with `createIssueLink`, link type **`Test`** (outward `tests`, inward `is tested by`). If the link type is missing, fall back to `Relates` and warn.
 4. After every successful creation, append the new issue key + URL to `tree.md` next to its node, so the artefact mirrors reality.
 5. If any call fails, **stop**, surface the exact error, and ask whether to retry, skip, or roll back. Never silently swallow errors.
 

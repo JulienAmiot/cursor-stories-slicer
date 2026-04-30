@@ -59,7 +59,12 @@ Scenario: Editor approves a draft with no comments
 
 ## XRay Test issue template
 
-One Gherkin Scenario maps to one Jira issue of issue type **Test** with `Test Type = Cucumber` (XRay's standard Cucumber-flavoured test).
+One Gherkin Scenario maps to one Jira issue of issue type **Test**. The exact persistence shape depends on what the Jira instance exposes — the skill picks one of two modes during phase 0:
+
+- **Cucumber-field mode** (when XRay's Cucumber/Gherkin custom field is detected): standard XRay Cucumber test, with the Scenario body in the dedicated field.
+- **Description-fallback mode** (when only the `Test` issue type exists but no Cucumber custom field is exposed — common when XRay issue types are enabled without the XRay app's custom fields): the Test issue carries the Gherkin in its **`description`** field inside a fenced ```gherkin``` block, plus a `gherkin` label for discoverability.
+
+Both modes keep the traceability link `Test` (outward `tests`) from each Test issue to its parent leaf story.
 
 ### Fields the agent must populate
 
@@ -80,12 +85,12 @@ If any of these custom field ids could not be detected in phase 0, **stop** and 
 
 After creating the Test issue, link it to the parent leaf story with `createIssueLink`:
 
-- Preferred link type: **`Tests`** (XRay's native: outward "tests", inward "is tested by").
-- If `Tests` is not available in the instance's `getIssueLinkTypes` output, fall back to **`Relates`** and warn the user that XRay automation may not pick up the relation.
+- Preferred link type: **`Test`** (outward `tests`, inward `is tested by`). On Jira Cloud this is typically the singular `Test` link type — verify with `getIssueLinkTypes` before calling.
+- If `Test` is not available in the instance's `getIssueLinkTypes` output, fall back to **`Relates`** and warn the user that XRay automation may not pick up the relation.
 
-### Example payload
+### Example payloads
 
-For a leaf story `ABC-456 — As a content manager, I can publish a news story directly to the corporate website.` with one Scenario, the `createJiraIssue` arguments look like:
+**Cucumber-field mode** — for a leaf story `ABC-456` with one Scenario:
 
 ```json
 {
@@ -102,20 +107,35 @@ For a leaf story `ABC-456 — As a content manager, I can publish a news story d
 }
 ```
 
-Replace the `customfield_XXXXX_*` placeholders with the actual ids from phase 0. Replace `additionalFields` with whatever shape the `createJiraIssue` tool descriptor expects (read the tool's JSON schema before calling).
+Replace `customfield_XXXXX_*` placeholders with the actual ids captured in phase 0. Use whatever shape the `createJiraIssue` tool descriptor expects (read its JSON schema before calling).
 
-Then link:
+**Description-fallback mode** — for the same story when no Cucumber field is exposed:
 
 ```json
 {
   "cloudId": "<from phase 0>",
-  "type": "Tests",
+  "projectKey": "ABC",
+  "issueTypeName": "Test",
+  "summary": "[ABC-456] Content manager publishes a draft directly",
+  "additionalFields": {
+    "description": "**Gherkin scenario** (no XRay Cucumber field on this instance — Gherkin lives here)\n\n```gherkin\n@DIM-1 @story:ABC-456\nScenario: Content manager publishes a draft directly\n  Given I am signed in as a content manager\n  And I have a draft article titled \"Q4 launch\"\n  When I click \"Publish\"\n  Then the article is visible on the public homepage\n  And the article's status is \"Published\"\n```"
+  },
+  "labels": ["split-poker-1", "gherkin"]
+}
+```
+
+Then link (both modes):
+
+```json
+{
+  "cloudId": "<from phase 0>",
+  "type": "Test",
   "inwardIssueKey": "ABC-456",
   "outwardIssueKey": "<key returned by createJiraIssue>"
 }
 ```
 
-(Direction depends on the link type's inward/outward labels — verify with `getIssueLinkTypes` first.)
+Direction follows `getIssueLinkTypes`: outward `tests`, inward `is tested by` — so the **Test issue** is the *outward* side and the **story** is the *inward* side, i.e. `outwardIssueKey = <new Test key>`, `inwardIssueKey = <leaf story key>`. Verify with `getIssueLinkTypes` first because some instances rename the link.
 
 ## Quality checks before persisting
 
