@@ -35,6 +35,63 @@ flowchart TD
   Persist --> Done(["Done — N leaves in Jira"])
 ```
 
+## Worked example — slicing a data-platform epic
+
+A fictitious worked example. The source is intentionally vague — the kind of headline a PM writes before any slicing happens — and the team votes in three dimensions taken from `DIMENSIONS.md`.
+
+**Source**: `CDP-42 — Onboard customer events to the analytics platform`
+
+| Round | Dimension (`DIMENSIONS.md`) | Values | Letter code |
+|---|---|---|---|
+| 1 | #15 Data Source | Salesforce CRM / Mobile App | `1S` / `1M` |
+| 2 | #13 Region / Country | EU / US | `2E` / `2U` |
+| 3 | #16 Activation Target | Snowflake (warehouse) / Braze (reverse-ETL) | `3S` / `3B` |
+
+The Cartesian product gives **2 × 2 × 2 = 8 leaves**. The mindmap below uses six levels: `epic → source → region → target → story title → scenario`. Each story title carries the value of every dimension on its path (the verb shifts with the target — *Land …* for warehouse, *Activate …* for reverse-ETL). Each story has a **Passing** scenario and, when a meaningful negative path exists, a **Failing** scenario as a sibling. Two of the eight leaves intentionally have no Failing — their happy-path acceptance is enough at this granularity, and the failure modes belong to cross-cutting concerns (rate limiting, generic data-quality) that don't deserve a leaf-level test.
+
+```mermaid
+mindmap
+  root(("CDP-42<br/>Onboard customer events<br/>to the analytics platform"))
+    Salesforce CRM
+      EU
+        Snowflake
+          ["<b>1S2E3S — Land Salesforce·EU contact updates into Snowflake</b>"]
+            ["<b>Passing</b><br/>Given an EU Salesforce contact's email field is updated<br/>When the CDC connector polls the Salesforce change feed<br/>Then a new row appears in SNOWFLAKE.RAW_EU.SALESFORCE_CONTACT within 5 minutes<br/>And the row carries data_residency = EU and source_org = SF_EU"]
+            ["<b>Failing</b><br/>Given an EU Salesforce contact's email field is updated<br/>When the pipeline is misconfigured to target a US-region Snowflake account<br/>Then the load is aborted with error data_residency_policy_violation<br/>And the change is parked in the EU dead-letter topic for replay"]
+        Braze
+          ["<b>1S2E3B — Activate Salesforce·EU contact updates to Braze</b>"]
+            ["<b>Passing</b><br/>Given an EU Salesforce contact has marketing_consent = true<br/>When the contact's email is updated and the reverse-ETL sync runs<br/>Then the contact is upserted to the Braze EU workspace within 10 minutes<br/>And the email_subscribe attribute is set to subscribed"]
+            ["<b>Failing</b><br/>Given an EU Salesforce contact has marketing_consent = false<br/>When the reverse-ETL sync runs for that contact<br/>Then no Braze API call is issued for that contact<br/>And an audit row is written with reason = skipped_missing_consent"]
+      US
+        Snowflake
+          ["<b>1S2U3S — Land Salesforce·US contact updates into Snowflake</b>"]
+            ["<b>Passing</b><br/>Given a US Salesforce contact's phone field is updated<br/>When the CDC connector polls the Salesforce change feed<br/>Then a new row appears in SNOWFLAKE.RAW_US.SALESFORCE_CONTACT within 5 minutes<br/>And the row carries data_residency = US and source_org = SF_US"]
+            ["<b>Failing</b><br/>Given a new custom field is added to the US Salesforce Contact object<br/>When the next CDC batch carries that previously-unknown field<br/>Then the load is paused before any row is committed<br/>And a schema-evolution Jira issue is auto-filed against the data team"]
+        Braze
+          ["<b>1S2U3B — Activate Salesforce·US contact updates to Braze</b>"]
+            ["<b>Passing</b><br/>Given a US Salesforce contact's lifecycle_stage changes to customer<br/>When the reverse-ETL sync runs for that contact<br/>Then the contact is upserted to the Braze US workspace within 10 minutes<br/>And the custom attribute lifecycle_stage equals customer"]
+    Mobile App
+      EU
+        Snowflake
+          ["<b>1M2E3S — Land EU Mobile App events into Snowflake</b>"]
+            ["<b>Passing</b><br/>Given the EU Mobile App SDK emits a screen_view event for a logged-in user<br/>When the streaming ingester batches the event<br/>Then a row appears in SNOWFLAKE.RAW_EU.MOBILE_EVENTS within 1 minute<br/>And the row is partitioned on event_date and tagged data_residency = EU"]
+            ["<b>Failing</b><br/>Given a screen_view event arrives with user_id missing<br/>When the ingester validates the payload<br/>Then the row lands in SNOWFLAKE.RAW_EU.MOBILE_EVENTS_QUARANTINE<br/>And the row carries reason = missing_identifier"]
+        Braze
+          ["<b>1M2E3B — Activate EU Mobile App events to Braze</b>"]
+            ["<b>Passing</b><br/>Given an EU Mobile App user with tracking_consent = true completes a purchase<br/>When the streaming activation pipeline forwards the event<br/>Then Braze EU records a custom event purchase_completed for that user<br/>And the revenue attribute equals the order total in EUR"]
+            ["<b>Failing</b><br/>Given an EU Mobile App user has revoked tracking_consent<br/>When that user triggers a purchase_completed event in the app<br/>Then the SDK does not transmit the event downstream<br/>And no Braze API call is made for that user"]
+      US
+        Snowflake
+          ["<b>1M2U3S — Land US Mobile App events into Snowflake</b>"]
+            ["<b>Passing</b><br/>Given the US Mobile App SDK emits a session_start event<br/>When the streaming ingester batches the event<br/>Then a row appears in SNOWFLAKE.RAW_US.MOBILE_EVENTS within 1 minute<br/>And the row is partitioned on event_date and tagged data_residency = US"]
+        Braze
+          ["<b>1M2U3B — Activate US Mobile App events to Braze</b>"]
+            ["<b>Passing</b><br/>Given a known US Mobile App user starts a session<br/>When the streaming activation pipeline forwards the event<br/>Then Braze US records a custom event active_user for that user<br/>And the last_seen attribute is updated to the event timestamp"]
+            ["<b>Failing</b><br/>Given a US Mobile App session_start event arrives for an anonymous device<br/>When the activation pipeline cannot resolve the device to a Braze external_id<br/>Then the event is buffered for up to 24 hours<br/>And it is replayed once an external_id is aliased to that device"]
+```
+
+> Each path **root → story title** is one story; the leaf code (`1<S|M>2<E|U>3<S|B>`) just repeats that path in compact form. Cross-leaf concerns (orchestration, lineage, ownership) belong on the epic, not on individual stories.
+
 ## What's in this folder
 
 | File | Purpose |
