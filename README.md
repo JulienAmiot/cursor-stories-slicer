@@ -10,6 +10,31 @@ In any Cursor session in this repo, just say:
 
 …or *"split poker on this epic"*, *"decompose this feature into Epics"*, *"break this Story into siblings under the same parent"*, etc. The agent reads `SKILL.md` and starts the session.
 
+## How a session flows
+
+The 9-phase workflow defined in `SKILL.md`. Voting and value-elicitation happen one round at a time, with an explicit continue/stop gate between rounds. Nothing hits Jira until phase 9.
+
+```mermaid
+flowchart TD
+  Start(["Operator: 'slice ISSUE-KEY with the team'"]) --> P0["Phase 0 — Pre-flight<br/>Discover user-atlassian MCP<br/>Load DIMENSIONS, HW_FLOWCHART, BDD_TEMPLATES"]
+  P0 --> P1["Phase 1 — Select project and item<br/>Ingest linked Confluence + attachments<br/>Classify hierarchy level"]
+  P1 --> P2["Phase 2 — Roster of voters<br/>active vs passive roles"]
+  P2 --> P3["Phase 3 — Vote on dimensions<br/>top MAX_DIMENSIONS win (default 3)"]
+  P3 --> P4["Phase 4 — Round 1<br/>values of dimension #1"]
+  P4 --> G4{"Continue?"}
+  G4 -- stop --> P7
+  G4 -- continue --> P5["Phase 5 — Round 2<br/>values of dimension #2"]
+  P5 --> G5{"Continue?"}
+  G5 -- stop --> P7
+  G5 -- continue --> P6["Phase 6 — Round 3<br/>values of dimension #3<br/>last allowed round"]
+  P6 --> P7["Phase 7 — Build leaves<br/>Cartesian product of value sets<br/>summary + Gherkin + issue-type per leaf"]
+  P7 --> P8["Phase 8 — Save draft<br/>slicing-sessions/DATE-KEY/tree.md + tree.json"]
+  P8 --> P9{"Phase 9<br/>Operator says 'yes, create'?"}
+  P9 -- no --> Stop(["Stop — nothing written to Jira"])
+  P9 -- yes --> Persist["Persist hierarchy-aware<br/>+ slice links from source<br/>+ handle source (same-level mode)<br/>+ XRay Tests if XRay installed"]
+  Persist --> Done(["Done — N leaves in Jira"])
+```
+
 ## What's in this folder
 
 | File | Purpose |
